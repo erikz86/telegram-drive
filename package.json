@@ -1,0 +1,1 @@
+{"description":"Encrypted chunked file storage over a private Telegram channel. Clean-room, not affiliated with Telegram.","license":"MIT","name":"telegram-drive","optionalDependencies":{"telegram":"^2.26.0"},"scripts":{"test":"node --test"},"type":"module","version":"0.1.0"}
