@@ -47,6 +47,11 @@ npm start                                  # dashboard + API
 Environment server: `TG_API_ID`, `TG_API_HASH`, `TGDRIVE_PASSPHRASE`
 (minimal 12 karakter, pakai passphrase panjang acak), opsional
 `TGDRIVE_BACKUP_TOKEN` (minimal 32 karakter), `TGDRIVE_DATA_DIR`, `PORT`.
+Opsional: `TGDRIVE_BACKUP_FOLDER` (nama folder tetap scope backup,
+default `backup`) dan `TGDRIVE_BACKUP_UI_PATH` (path halaman backup
+tambahan, default `/backup-ui`) — berguna bila deployment lama sudah
+memakai nama folder/path lain, tanpa mengubah data yang sudah ada.
+Halaman backup generik ada di `/backup-ui`, panduan token di `BACKUP.md`.
 Jangan commit `.env`, session, manifest, atau token apa pun.
 
 Backend Telegram (`src/telegram.js`) memakai GramJS dengan kredensial

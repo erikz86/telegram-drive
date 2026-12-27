@@ -18,7 +18,7 @@ import { randomBytes, createHash, createHmac, timingSafeEqual } from 'node:crypt
 import { saveSession, loadSession, connectTelegram } from './telegram.js';
 import { Drive } from './drive.js';
 import { drivePage } from './drive-ui.js';
-import { rizPage } from './riz-ui.js';
+import { backupPage } from './backup-ui.js';
 import { sha256, encryptChunk, decryptChunk, newFileKey, sealSecret, openSecret } from './crypto.js';
 
 const port = Number(process.env.PORT || 8080);
@@ -442,13 +442,18 @@ function requireDrive(req, res) {
   return false;
 }
 
-// --- backup API for agent Riz (separate token, least privilege) ---
+// --- backup API (separate token, least privilege) ---
 // TGDRIVE_BACKUP_TOKEN is distinct from the owner's passphrase. It can only
-// upload/list/download/delete inside the fixed backup-riz folder (delete
-// granted by owner order 21 Dec 2026 23:23 WIB): no move, no access to the
-// owner's other files, no login. Fail-closed when the token is unset or
-// too short.
-const BACKUP_FOLDER = 'backup-riz';
+// upload/list/download/delete inside one fixed backup folder: no move, no
+// access to the owner's other files, no login. Fail-closed when the token
+// is unset or too short. Operators with an existing deployment may point
+// TGDRIVE_BACKUP_FOLDER / TGDRIVE_BACKUP_UI_PATH at their legacy folder
+// name / page path via environment only, so existing data stays reachable
+// without hard-coding deployment-specific names in the code.
+const BACKUP_FOLDER = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(process.env.TGDRIVE_BACKUP_FOLDER || '')
+  ? process.env.TGDRIVE_BACKUP_FOLDER : 'backup';
+const BACKUP_UI_PATH = /^\/[a-z0-9][a-z0-9-]{0,31}$/.test(process.env.TGDRIVE_BACKUP_UI_PATH || '')
+  ? process.env.TGDRIVE_BACKUP_UI_PATH : '/backup-ui';
 function backupTokenOk(req) {
   const expected = process.env.TGDRIVE_BACKUP_TOKEN || '';
   if (expected.length < 32) return false;
@@ -591,7 +596,7 @@ async function handleUpload(req, res, url, scope = 'drive') {
     const manifest = {
       version: 1, name, size,
       folder: scope === 'backup' ? BACKUP_FOLDER : sanitizeFolder(url.searchParams.get('folder')),
-      source: scope === 'backup' ? 'backup-riz' : 'drive',
+      source: scope === 'backup' ? 'backup' : 'drive',
       sha256: overall.digest('hex'),
       chunkSize: DRIVE_CHUNK, chunks,
       sealedKey: sealSecret(fileKey.toString('base64'), conn.passphrase),
@@ -708,7 +713,7 @@ async function handleDelete(req, res, scope = 'drive') {
   if (!requireScope(req, res, scope)) return;
   const body = await readJson(req).catch(() => ({}));
   const state = loadState();
-  // Backup scope may only delete files inside the fixed backup-riz folder;
+  // Backup scope may only delete files inside the fixed backup folder;
   // any other id is indistinguishable from "not found" (404, no leak).
   const manifest = state.files.find((m) => m.id === String(body.id || '')
     && (scope !== 'backup' || (m.folder || '') === BACKUP_FOLDER));
@@ -755,9 +760,9 @@ const server = createServer(async (req, res) => {
     }
     // HEAD mirrors GET headers (scanners/uptime checks) without a body.
     if ((req.method === 'GET' || req.method === 'HEAD')
-      && ['/', '/login', '/drive', '/riz'].includes(url.pathname)) {
+      && ['/', '/login', '/drive', '/backup-ui', BACKUP_UI_PATH].includes(url.pathname)) {
       const body = url.pathname === '/drive' ? drivePage()
-        : url.pathname === '/riz' ? rizPage() : loginPage();
+        : (url.pathname === '/backup-ui' || url.pathname === BACKUP_UI_PATH) ? backupPage() : loginPage();
       res.writeHead(200, HEADERS);
       return res.end(req.method === 'HEAD' ? undefined : body);
     }

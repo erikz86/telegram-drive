@@ -14,6 +14,9 @@ chat, atau log.
 - Cabut akses dengan mengganti/menghapus `TGDRIVE_BACKUP_TOKEN` di
   environment server; token lama langsung tidak berlaku.
 
+Halaman browser scope backup: `GET /backup-ui` (login token backup,
+hanya folder tetapnya yang tampil).
+
 ## Endpoint
 
 Base URL adalah URL deployment milik operator.

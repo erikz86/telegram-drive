@@ -1,15 +1,15 @@
 // Full-screen drive UI (Google Drive-style shell). Served at GET /drive
-// (owner, passphrase) and GET /riz (agent Riz, backup token). Both share
-// this exact shell; RIZ mode only swaps auth + API scope to /backup/*
-// (fixed backup-riz folder: upload/list/download/delete) and hides every
+// (owner, passphrase) and GET /backup-ui (backup token). Both share
+// this exact shell; BACKUP mode only swaps auth + API scope to /backup/*
+// (one fixed backup folder: upload/list/download/delete) and hides every
 // owner-only action (rename/favorite/move/trash/folders). The credential
 // is held in page memory only, sent per-request over HTTPS, never stored.
 // Theme preference (light/dark) is the only thing kept in localStorage.
-export function drivePage({ riz = false } = {}) {
-  const RIZ = riz;
+export function drivePage({ backup = false } = {}) {
+  const BACKUP = backup;
   return `<!doctype html><html lang="id" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${RIZ ? 'telegram-drive · Riz' : 'telegram-drive'}</title>
+<title>${BACKUP ? 'telegram-drive · Backup' : 'telegram-drive'}</title>
 <style>
 :root{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2f9;--line:#e2e8f0;--text:#0f172a;--muted:#64748b;
 --accent:#2563eb;--accent2:#7c3aed;--danger:#dc2626;--ok:#059669;--shadow:0 10px 30px rgba(15,23,42,.10);
@@ -226,20 +226,20 @@ background:linear-gradient(135deg,#0ea5e9,#2563eb);box-shadow:0 12px 24px rgba(3
 </style></head><body>
 
 <div id="gate"><div class="gateCard">
-<div class="logo">${RIZ ? 'R' : 'T'}</div><h1>${RIZ ? 'telegram-drive · Riz' : 'telegram-drive'}</h1>
-<p>${RIZ
-  ? 'Folder <b>backup-riz</b> saja · upload, daftar, unduh, hapus.<br>Token hanya dipakai di halaman ini (memori browser), tidak disimpan, tidak dikirim ke grup/chat. Upload lewat halaman ini maks ±100 MB/file (Cloudflare); file lebih besar pakai URL Railway langsung maks 2 GB.'
+<div class="logo">${BACKUP ? 'B' : 'T'}</div><h1>${BACKUP ? 'telegram-drive · Backup' : 'telegram-drive'}</h1>
+<p>${BACKUP
+  ? 'Folder <b>backup</b> saja · upload, daftar, unduh, hapus.<br>Token hanya dipakai di halaman ini (memori browser) dan tidak disimpan. Satu file maks 2 GB; lewat proxy/CDN batas upload bisa lebih kecil.'
   : 'Storage terenkripsi AES-256-GCM di channel privat Telegram akun cadangan.<br>Passphrase hanya dipakai di halaman ini, tidak disimpan browser.'}</p>
-<label>${RIZ ? 'Token backup Riz (dari Vault/.env Riz, bukan passphrase pemilik)' : 'Passphrase telegram-drive'}</label>
-<input id="pass" type="password" autocomplete="current-password" placeholder="${RIZ ? 'Token backup-riz' : '••••••••••••'}">
-<button class="btnPrimary" id="open">${RIZ ? 'Buka Folder backup-riz' : 'Buka Drive'}</button>
+<label>${BACKUP ? 'Token backup (bukan passphrase pemilik)' : 'Passphrase telegram-drive'}</label>
+<input id="pass" type="password" autocomplete="current-password" placeholder="${BACKUP ? 'Token backup' : '••••••••••••'}">
+<button class="btnPrimary" id="open">${BACKUP ? 'Buka Folder Backup' : 'Buka Drive'}</button>
 <p class="gateErr" id="gateErr"></p>
 </div></div>
 
 <div id="app" class="hidden">
 <aside>
-<div class="brand"><div class="logo">${RIZ ? 'R' : 'T'}</div><div><b>${RIZ ? 'telegram-drive · Riz' : 'telegram-drive'}</b><span>${RIZ ? 'Folder backup-riz saja' : 'Storage terenkripsi'}</span></div></div>
-${RIZ ? '<label id="newBtn" for="fileInput">＋ Baru</label>' : '<button id="newBtn">＋ Baru</button>'}
+<div class="brand"><div class="logo">${BACKUP ? 'B' : 'T'}</div><div><b>${BACKUP ? 'telegram-drive · Backup' : 'telegram-drive'}</b><span>${BACKUP ? 'Folder backup saja' : 'Storage terenkripsi'}</span></div></div>
+${BACKUP ? '<label id="newBtn" for="fileInput">＋ Baru</label>' : '<button id="newBtn">＋ Baru</button>'}
 <div id="nav"></div>
 <div class="sideH">Folder</div>
 <div id="sideFolders"></div>
@@ -256,7 +256,7 @@ ${RIZ ? '<label id="newBtn" for="fileInput">＋ Baru</label>' : '<button id="new
 <main>
 <div class="topbar">
 <div class="crumbs" id="crumbs"></div>
-<div class="searchWrap"><span>🔍</span><input id="search" type="search" placeholder="${RIZ ? 'Cari di backup-riz…' : 'Cari di telegram-drive…'}"></div>
+<div class="searchWrap"><span>🔍</span><input id="search" type="search" placeholder="${BACKUP ? 'Cari di folder backup…' : 'Cari di telegram-drive…'}"></div>
 <label id="uploadBtn" for="fileInput">⬆ Upload file</label>
 <select id="sort">
 <option value="date-desc">Terbaru</option><option value="date-asc">Terlama</option>
@@ -265,7 +265,7 @@ ${RIZ ? '<label id="newBtn" for="fileInput">＋ Baru</label>' : '<button id="new
 </select>
 <button class="iconBtn" id="viewBtn" title="Grid / daftar">☰</button>
 <button class="iconBtn" id="themeBtnM" title="Mode gelap/terang">🌙</button>
-<div class="avatar" title="${RIZ ? 'Riz' : 'Bos'}">${RIZ ? 'R' : 'B'}</div>
+<div class="avatar" title="${BACKUP ? 'Backup' : 'Pemilik'}">${BACKUP ? 'B' : 'P'}</div>
 </div>
 <div id="bulkBar"></div>
 <div id="content"></div>
@@ -283,13 +283,13 @@ ${RIZ ? '<label id="newBtn" for="fileInput">＋ Baru</label>' : '<button id="new
 <input id="fileInput" type="file" multiple>
 <script>
 const $=id=>document.getElementById(id);
-const RIZ=${RIZ ? 'true' : 'false'};
-const API=RIZ?'/backup':'/drive';
-let pass='',allFiles=[],allFolders=[],view='drive',curFolder=RIZ?'backup-riz':'__all__',gridView=true;
+const BACKUP=${BACKUP ? 'true' : 'false'};
+const API=BACKUP?'/backup':'/drive';
+let pass='',allFiles=[],allFolders=[],view='drive',backupFolder='backup',curFolder=BACKUP?backupFolder:'__all__',gridView=true;
 let selected=new Set(),detailId=null,totalSize=0;
-const VIEWS=RIZ?{drive:['▦','backup-riz'],recent:['🕘','Terbaru'],storage:['💾','Penyimpanan']}
+const VIEWS=BACKUP?{drive:['▦','Backup'],recent:['🕘','Terbaru'],storage:['💾','Penyimpanan']}
   :{drive:['▦','Drive Saya'],recent:['🕘','Terbaru'],fav:['⭐','Favorit'],storage:['💾','Penyimpanan'],trash:['🗑','Sampah']};
-const headers=()=>RIZ?{authorization:'Bearer '+pass}:{'x-tgdrive-passphrase':pass};
+const headers=()=>BACKUP?{authorization:'Bearer '+pass}:{'x-tgdrive-passphrase':pass};
 const fmt=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';
 const extOf=n=>(n.split('.').pop()||'').toLowerCase();
 const IMG=['png','jpg','jpeg','gif','webp','avif','bmp'];
@@ -316,7 +316,7 @@ async function refresh(keep){
   const r=await fetch(API+'/list',{headers:headers()});
   const d=await r.json().catch(()=>({}));
   if(!r.ok||!d.ok)throw new Error(d.error||'Gagal membuka daftar file.');
-  allFiles=d.files;allFolders=RIZ?['backup-riz']:(d.folders||[]);totalSize=d.totalSize;
+  allFiles=d.files;if(BACKUP&&d.folder){backupFolder=d.folder;curFolder=backupFolder;}allFolders=BACKUP?[backupFolder]:(d.folders||[]);totalSize=d.totalSize;
   selected=new Set([...selected].filter(id=>allFiles.some(f=>f.id===id)));
   $('gate').classList.add('hidden');$('app').classList.remove('hidden');
   renderAll();
@@ -356,7 +356,7 @@ function renderNav(){
     b.innerHTML='<span class="ic"></span><span></span>';
     b.children[0].textContent=VIEWS[key][0];b.children[1].textContent=VIEWS[key][1];
     if(counts[key]!==''){const c=document.createElement('span');c.className='c';c.textContent=counts[key];b.appendChild(c);}
-    b.onclick=()=>{view=key;if(key==='drive')curFolder=RIZ?'backup-riz':'__all__';selected.clear();renderAll();};
+    b.onclick=()=>{view=key;if(key==='drive')curFolder=BACKUP?backupFolder:'__all__';selected.clear();renderAll();};
     nav.appendChild(b);}
   const sf=$('sideFolders');sf.textContent='';
   const mk=(key,label,count)=>{
@@ -366,23 +366,23 @@ function renderNav(){
     const c=document.createElement('span');c.className='c';c.textContent=count;b.appendChild(c);
     b.onclick=()=>{view='drive';curFolder=key;selected.clear();renderAll();};
     sf.appendChild(b);};
-  if(RIZ)mk('backup-riz','backup-riz',folderCount('backup-riz'));
+  if(BACKUP)mk(backupFolder,'Backup',folderCount(backupFolder));
   else{mk('','Tanpa folder',folderCount(''));
     for(const f of allFolders)mk(f,f,folderCount(f));}
 }
 function renderCrumbs(){
   const c=$('crumbs');c.textContent='';
   const root=document.createElement('button');root.textContent=VIEWS[view][1];
-  root.onclick=()=>{if(view==='drive'){curFolder=RIZ?'backup-riz':'__all__';renderAll();}};
+  root.onclick=()=>{if(view==='drive'){curFolder=BACKUP?backupFolder:'__all__';renderAll();}};
   c.appendChild(root);
-  if(view==='drive'&&curFolder!=='__all__'&&!RIZ){
+  if(view==='drive'&&curFolder!=='__all__'&&!BACKUP){
     const sep=document.createElement('span');sep.className='sep';sep.textContent='›';c.appendChild(sep);
     const cur=document.createElement('span');cur.className='cur';
     cur.textContent=curFolder===''?'Tanpa folder':curFolder;c.appendChild(cur);}
 }
 function renderBottom(){
   const nav=$('bottomNav');nav.textContent='';
-  const items=RIZ?[['drive','▦','backup-riz'],['recent','🕘','Terbaru'],['upload','＋',''],['storage','💾','Simpan'],['lock','🔒','Kunci']]
+  const items=BACKUP?[['drive','▦','Backup'],['recent','🕘','Terbaru'],['upload','＋',''],['storage','💾','Simpan'],['lock','🔒','Kunci']]
     :[['drive','▦','Drive'],['recent','🕘','Terbaru'],['upload','＋',''],['fav','⭐','Favorit'],['trash','🗑','Sampah']];
   for(const [key,ic,label] of items){
     const b=document.createElement('button');
@@ -392,7 +392,7 @@ function renderBottom(){
     else{b.className=view===key?'on':'';
       b.innerHTML='<span style="font-size:18px"></span><span></span>';
       b.children[0].textContent=ic;b.children[1].textContent=label;
-      b.onclick=()=>{view=key;if(key==='drive')curFolder=RIZ?'backup-riz':'__all__';selected.clear();renderAll();};}
+      b.onclick=()=>{view=key;if(key==='drive')curFolder=BACKUP?backupFolder:'__all__';selected.clear();renderAll();};}
     nav.appendChild(b);}
 }
 function badge(name){const k=kindOf(name);const d=document.createElement('div');d.className='badge';
@@ -484,7 +484,7 @@ function emptyState(icon,title,sub){
 function renderContent(){
   const box=$('content');box.textContent='';
   if(view==='storage')return renderStorage(box);
-  if(view==='drive'&&(curFolder==='__all__'||RIZ)&&!$('search').value.trim()){
+  if(view==='drive'&&(curFolder==='__all__'||BACKUP)&&!$('search').value.trim()){
     const h=document.createElement('div');h.className='secH';h.textContent='Folder';box.appendChild(h);
     const fg=document.createElement('div');fg.className='folderGrid';
     const mkFolder=(key,label)=>{
@@ -494,7 +494,7 @@ function renderContent(){
       b.querySelector('small').textContent=folderCount(key)+' file';
       b.onclick=()=>{curFolder=key;selected.clear();renderAll();};
       fg.appendChild(b);};
-    if(RIZ)mkFolder('backup-riz','backup-riz');
+    if(BACKUP)mkFolder(backupFolder,'Backup');
     else{mkFolder('','Tanpa folder');
       for(const f of allFolders)mkFolder(f,f);
       const add=document.createElement('button');add.className='folderCard';
@@ -519,7 +519,7 @@ function renderContent(){
   if(!list.length){
     box.appendChild(view==='trash'?emptyState('🗑','Sampah kosong','File yang dibuang muncul di sini sebelum dihapus permanen.')
       :view==='fav'?emptyState('⭐','Belum ada favorit','Klik bintang atau menu ⋯ pada file untuk menandai favorit.')
-      :emptyState('📂','Belum ada file',RIZ?'Tarik file ke mana saja di halaman ini, atau klik tombol Baru. Jangan hapus sumber sebelum SHA-256 cocok dan pemilik konfirmasi.':'Tarik file ke mana saja di halaman ini, atau klik tombol Baru.'));
+      :emptyState('📂','Belum ada file',BACKUP?'Tarik file ke mana saja di halaman ini, atau klik tombol Baru. Jangan hapus sumber sebelum SHA-256 cocok dan pemilik konfirmasi.':'Tarik file ke mana saja di halaman ini, atau klik tombol Baru.'));
     return;
   }
   if(gridView){
@@ -550,7 +550,7 @@ function renderStorage(box){
   box.appendChild(stats);
   const note=document.createElement('p');
   note.style.cssText='color:var(--muted);font-size:13px;margin-top:12px;line-height:1.6';
-  note.textContent=RIZ?'Folder backup-riz saja. Kapasitas channel Telegram tidak dibatasi kuota total — bar di atas hanya porsi dari 2 GB sebagai patokan. Satu file maks 2 GB lewat URL deployment langsung; lewat proxy/CDN batas upload bisa lebih kecil.'
+  note.textContent=BACKUP?'Folder backup saja. Kapasitas channel Telegram tidak dibatasi kuota total — bar di atas hanya porsi dari 2 GB sebagai patokan. Satu file maks 2 GB lewat URL deployment langsung; lewat proxy/CDN batas upload bisa lebih kecil.'
     :'Kapasitas channel Telegram tidak dibatasi kuota total — bar di atas hanya porsi dari 2 GB sebagai patokan. Satu file maks 2 GB; lewat proxy/CDN batas upload bisa lebih kecil, file besar pakai URL deployment langsung.';
   box.appendChild(note);
   const byKind={};
@@ -585,9 +585,9 @@ function renderBulk(){
     btn.textContent=label;btn.onclick=fn;bar.appendChild(btn);return btn;};
   mk('Pilih semua',()=>{visibleFiles().forEach(f=>selected.add(f.id));renderBulk();renderContent();});
   mk('⬇ Unduh',async()=>{for(const f of files)await downloadFile(f);});
-  if(RIZ){
+  if(BACKUP){
     mk('Hapus permanen',()=>confirmDialog('Hapus permanen?',
-      files.length+' file dihapus permanen dari backup-riz. Tidak bisa dibatalkan.',true,async()=>{
+      files.length+' file dihapus permanen dari folder backup. Tidak bisa dibatalkan.',true,async()=>{
         for(const f of files)await api(API+'/delete',{id:f.id});
         selected.clear();toast('Terhapus permanen.');await refresh(true);}),true);
   }else if(view==='trash'){
@@ -629,8 +629,8 @@ async function toggleFav(f){
   catch(e){toast(e.message,true);}
 }
 function copyLink(f){
-  const link=location.origin+(RIZ?'/riz':'/drive')+'#file='+encodeURIComponent(f.id);
-  const done=()=>toast(RIZ?'Link disalin — tetap butuh token Riz untuk membuka.':'Link disalin — tetap butuh passphrase untuk membuka.');
+  const link=location.origin+location.pathname+'#file='+encodeURIComponent(f.id);
+  const done=()=>toast(BACKUP?'Link disalin — tetap butuh token backup untuk membuka.':'Link disalin — tetap butuh passphrase untuk membuka.');
   if(navigator.clipboard&&navigator.clipboard.writeText)
     navigator.clipboard.writeText(link).then(done).catch(()=>prompt('Salin link ini:',link));
   else prompt('Salin link ini:',link);
@@ -667,7 +667,7 @@ function newFolder(){
 }
 async function trashFile(f,permanent){
   if(permanent){
-    confirmDialog('Hapus permanen?','"'+f.name+'" dihapus permanen '+(RIZ?'dari backup-riz':'dari Telegram')+'. Tidak bisa dibatalkan.',true,async()=>{
+    confirmDialog('Hapus permanen?','"'+f.name+'" dihapus permanen '+(BACKUP?'dari folder backup':'dari Telegram')+'. Tidak bisa dibatalkan.',true,async()=>{
       await api(API+'/delete',{id:f.id});selected.delete(f.id);
       if(detailId===f.id)closeDetail();toast('Terhapus permanen.');await refresh(true);});
   }else{
@@ -691,7 +691,7 @@ function openCtx(f,x,y){
     mk(isVid(f)?'▶ Putar video':'👁 Pratinjau',()=>openPreview(f));
   mk('⬇ Unduh',()=>downloadFile(f));
   mk('ℹ Detail',()=>openDetail(f));
-  if(RIZ){hr();mk('🔗 Salin link',()=>copyLink(f));
+  if(BACKUP){hr();mk('🔗 Salin link',()=>copyLink(f));
     hr();mk('🗑 Hapus permanen',()=>trashFile(f,true),true);
     ctx.classList.add('on');
     const r=ctx.getBoundingClientRect();
@@ -766,7 +766,7 @@ function openDetail(f,keep){
     const b=document.createElement('button');b.textContent=label;if(cls)b.className=cls;
     b.onclick=fn;acts.appendChild(b);};
   mk('⬇ Unduh',()=>downloadFile(f),'primary');
-  if(RIZ){mk('🔗 Salin link',()=>copyLink(f));
+  if(BACKUP){mk('🔗 Salin link',()=>copyLink(f));
     mk('🗑 Hapus permanen',()=>trashFile(f,true),'danger');
     d.appendChild(acts);
     if(!keep&&innerWidth<=900)d.scrollIntoView({behavior:'smooth'});
@@ -783,7 +783,7 @@ function openDetail(f,keep){
 // --- upload: drag-drop di mana saja + tombol Baru, antrean progress ---
 async function uploadFiles(files){
   if(!files.length)return;
-  const folder=RIZ?'backup-riz':(view==='drive'&&curFolder!=='__all__'?curFolder:'');
+  const folder=BACKUP?backupFolder:(view==='drive'&&curFolder!=='__all__'?curFolder:'');
   for(const f of files)await uploadOne(f,folder);
   await refresh(true).catch(()=>{});
 }
@@ -796,8 +796,8 @@ function uploadOne(f,folder){
     const fill=document.createElement('i');bar.appendChild(fill);
     item.appendChild(label);item.appendChild(bar);$('queue').appendChild(item);
     const xhr=new XMLHttpRequest();
-    xhr.open('POST',API+'/upload?name='+encodeURIComponent(f.name)+(RIZ?'':'&folder='+encodeURIComponent(folder)));
-    if(RIZ)xhr.setRequestHeader('authorization','Bearer '+pass);
+    xhr.open('POST',API+'/upload?name='+encodeURIComponent(f.name)+(BACKUP?'':'&folder='+encodeURIComponent(folder)));
+    if(BACKUP)xhr.setRequestHeader('authorization','Bearer '+pass);
     else xhr.setRequestHeader('x-tgdrive-passphrase',pass);
     const t0=Date.now();
     xhr.upload.onprogress=e=>{if(e.lengthComputable){
@@ -806,7 +806,7 @@ function uploadOne(f,folder){
       label.textContent='Meng-upload '+f.name+'… '+pct+'% · '+fmt(spd)+'/dtk';}};
     xhr.onload=()=>{let d={};try{d=JSON.parse(xhr.responseText);}catch{}
       if(xhr.status===200&&d.ok){fill.style.width='100%';label.textContent='✅ Selesai: '+f.name;
-        toast(RIZ?'BACKUP OK: '+f.name+' — cocokkan SHA-256 sebelum hapus sumber.':'Upload selesai: '+f.name);}
+        toast(BACKUP?'BACKUP OK: '+f.name+' — cocokkan SHA-256 sebelum hapus sumber.':'Upload selesai: '+f.name);}
       else{label.textContent='❌ Gagal: '+f.name+' — '+(d.error||'upload gagal');
         toast(d.error||'Upload gagal.',true);}
       setTimeout(()=>item.remove(),6000);resolve();};
@@ -822,7 +822,7 @@ addEventListener('dragover',e=>e.preventDefault());
 addEventListener('dragleave',e=>{dragDepth--;if(dragDepth<=0){dragDepth=0;$('dropOverlay').classList.remove('on');}});
 addEventListener('drop',e=>{e.preventDefault();dragDepth=0;$('dropOverlay').classList.remove('on');
   if(pass)uploadFiles([...e.dataTransfer.files]);});
-if(!RIZ)$('newBtn').onclick=e=>{
+if(!BACKUP)$('newBtn').onclick=e=>{
   e.stopPropagation();
   const ctx=$('ctx');ctx.textContent='';
   const up=document.createElement('label');up.htmlFor='fileInput';
@@ -853,11 +853,11 @@ try{applyTheme(localStorage.getItem('tgdrive-theme')||'light');}catch{applyTheme
 $('lockBtn').onclick=()=>{pass='';allFiles=[];allFolders=[];selected.clear();ptCache.clear();closeModal();closeDetail();
   $('content').textContent='';$('detail').textContent='';
   $('app').classList.add('hidden');$('gate').classList.remove('hidden');$('pass').value='';
-  toast(RIZ?'Terkunci. Token dibuang dari memori halaman.':'Drive dikunci.');};
+  toast(BACKUP?'Terkunci. Token dibuang dari memori halaman.':'Drive dikunci.');};
 async function openDrive(){
   pass=$('pass').value.trim();$('open').disabled=true;$('gateErr').textContent='';
   try{await refresh();$('pass').value='';
-    toast(RIZ?'Login Riz berhasil. Hanya folder backup-riz yang tampil.':'Drive terbuka.');}
+    toast(BACKUP?'Login backup berhasil. Hanya folder backup yang tampil.':'Drive terbuka.');}
   catch(e){pass='';$('gateErr').textContent=e.message;}
   finally{$('open').disabled=false;}
 }

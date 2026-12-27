@@ -7,12 +7,13 @@ node_modules/
 files.json
 channel.json
 test-run-once.json
-.backup-token-riz
+.backup-token*
 *.token
 *.pem
 *.key
 data/
 dashboard-*.png
-riz-*.png
+*-preview.png
+*-fullui-*.png
 drive-*.png
 RAILWAY-STATUS.md

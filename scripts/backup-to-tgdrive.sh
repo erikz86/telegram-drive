@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Backup folder ke telegram-drive (folder tetap scope backup).
 # Token TIDAK ada di script ini. Ambil dari environment / file .env mode 600:
-#   TGDRIVE_BACKUP_TOKEN=...   (disimpan Riz di Secure Vault / .env sendiri)
+#   TGDRIVE_BACKUP_TOKEN=...   (simpan di secret manager / .env sendiri, mode 600)
 # Pakai:
 #   TGDRIVE_BACKUP_TOKEN=... ./backup-to-tgdrive.sh <folder> [label]
 # Contoh:
-#   ./backup-to-tgdrive.sh ~/workspace riz-workspace
+#   ./backup-to-tgdrive.sh ~/workspace my-workspace
 set -euo pipefail
 
 SRC="${1:?pakai: backup-to-tgdrive.sh <folder> [label]}"
@@ -22,14 +22,14 @@ NAME="backup-${LABEL}-${STAMP}.tar.gz"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-# Kecualikan secret & sampah: backup data bos, bukan kredensial.
+# Kecualikan secret & sampah: backup data operator, bukan kredensial.
 tar -czf "$TMP/$NAME" \
   --exclude='.env' --exclude='.env.*' --exclude='*.pem' --exclude='*.key' \
   --exclude='id_rsa*' --exclude='*.session.json' --exclude='*.sealed.json' \
   --exclude='node_modules' --exclude='.git' --exclude='__pycache__' \
   --exclude='*.token' --exclude='credentials*' --exclude='*secret*' \
   --exclude='files.json' --exclude='channel.json' --exclude='test-run-once.json' \
-  --exclude='.backup-token-riz' --exclude='.envrc' \
+  --exclude='.backup-token*' --exclude='.envrc' \
   -C "$(dirname "$SRC")" "$(basename "$SRC")"
 
 SHA="$(sha256sum "$TMP/$NAME" | cut -d' ' -f1)"
