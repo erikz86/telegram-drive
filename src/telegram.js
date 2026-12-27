@@ -26,6 +26,7 @@ export async function connectTelegram({ apiId, apiHash, sessionString }) {
   const { StringSession } = await import('telegram/sessions/index.js');
   const client = new TelegramClient(new StringSession(sessionString ?? ''), Number(apiId), apiHash, {
     connectionRetries: 5,
+    receiveUpdates: false,
   });
   await client.connect();
   return client;
